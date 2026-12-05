@@ -1,11 +1,11 @@
-// AirStrings core music engine: manages Guitar Mode (6 fixed tuned/chorded strings) and
-// Freeform Mode (two-hand pinch-stretch, move, endpoint-resize, retune, throw/swipe delete),
-// plus camera-clock and mouse-fallback pluck detection with diagnostics.
+// AirStrings core music engine. Guitar strings and freeform strings share music.strings.
+// Freeform keeps two-hand pinch-stretch, move, endpoint resize, throw, and swipe delete.
+// Guitar strings stay locked; chord and tuning writes mutate those objects only.
 
 import { hands, setFrameListener, detectStats, HIST_LEN } from './tracking.js';
-import { NOTES, resolvePitch, pluck, prepareStrings, linger, isTrippy, cancelPhrases, setFollowHook, setSingleNoteMode, setPhrasesAllowed } from './pluck.js';
+import { NOTES, resolvePitch, pluck, prepareStrings, linger, isTrippy, cancelPhrases, setFollowHook } from './pluck.js';
 import { midiToFreq, midiToLabel } from './voices.js';
-import { buildGuitarStrings, resolveChordFrets, TUNINGS, CHORD_PRESETS } from './guitar.js';
+import { buildGuitarStrings, resolveChordFrets, TUNINGS, CHORD_PRESETS, CHORD_ORDER, TUNING_ORDER } from './guitar.js';
 import { spawn, burst, updateSparks, sparkCount } from './sparks.js';
 import { THROW_MIN, FRICTION } from './gestures.js';
 import { play } from './sound.js';
@@ -31,9 +31,9 @@ export const hueColor = (note) => 5 + Math.round(9 * Math.max(0, Math.min(NOTES.
 
 export const fx = { arcs: [], bloomAt: -1e9, recent: [] };
 
-export const music = { on: false, mode: 'guitar', strings: [] };
+export const music = { on: false, mode: 'both', strings: [] };
 
-export const guitarState = { tuning: 'standard', chord: 'Open' };
+export const guitarState = { tuning: 'standard', chord: 'Open', selectedIndex: 0 };
 export const freeformState = { midi: 55, label: 'G3', autoPitchByLength: false, selected: null };
 
 export const diagnostics = {
@@ -51,7 +51,6 @@ export const diagnostics = {
 
 let W = 1, H = 1, fs = 20;
 let create = null;   // { a, b, s }: a freeform string being stretched by two pinches
-let savedFreeform = [];
 const grabs = [0, 1, 2].map(() => ({
   s: null, pending: null, end: 'body',
   oax: 0, oay: 0, obx: 0, oby: 0,
