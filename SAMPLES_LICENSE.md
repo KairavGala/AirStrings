@@ -1,4 +1,4 @@
-# AirStrings Sample Assets & Licensing
+# Veyra Sample Assets & Licensing
 
 All bundled audio sample assets in `public/samples/` are derived from **FluidR3_GM**, an open-source General MIDI soundfont, via the **midi-js-soundfonts** pre-rendered MP3 collection.
 

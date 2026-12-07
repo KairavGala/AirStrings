@@ -1,4 +1,4 @@
-// Guitar tuning tables, validated chord voicings, and chromatic note catalog for AirStrings.
+// Guitar tuning tables, validated chord voicings, and chromatic note catalog for Veyra.
 
 import { midiToFreq, midiToLabel } from './voices.js';
 

@@ -1,7 +1,6 @@
-// Local server for the gesture presenter: serves the page and turns a spoken
-// topic into diagram JSON by calling the Claude Code CLI headless.
-// Start it with ./go on Mac and Linux, or with "node server.mjs" on Windows.
-// Needs Node 16 or newer. No npm install: only Node's own modules are used.
+// Local and production HTTP server for Veyra.
+// Serves static assets under public/ and vendor/ with zero npm dependencies.
+// Start locally with "node server.mjs" or in production via "npm start".
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -12,10 +11,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT) || 4817;
+const HOST = process.env.HOST || '0.0.0.0';
+const ENABLE_DIAGRAM_API = process.env.ENABLE_DIAGRAM_API === '1' || process.env.ENABLE_DIAGRAM_API === 'true';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const IS_WINDOWS = process.platform === 'win32';
-// An empty working directory so the CLI finds no project CLAUDE.md or settings.
-const EMPTY_CWD = path.join(tmpdir(), 'gesture-presenter-claude-cwd');
+// Legacy diagram presenter temp directory (only initialized if ENABLE_DIAGRAM_API is set).
+const EMPTY_CWD = path.join(tmpdir(), 'veyra-diagram-cwd');
 // The system prompt goes to the CLI as a file next to it, so no argument holds spaces,
 // quotes or line breaks (Windows runs claude.cmd through cmd.exe, which would mangle them).
 const SYSTEM_PROMPT_FILE = 'system-prompt.txt';
@@ -267,31 +268,57 @@ async function handleDiagram(req, res) {
   }
 }
 
-async function serveStatic(req, res) {
+function cacheHeaderFor(pathname) {
+  if (pathname.startsWith('/vendor/') || pathname.startsWith('/public/samples/')) {
+    return 'public, max-age=604800';
+  }
+  return 'no-cache';
+}
+
+async function serveStatic(req, res, isHead = false) {
   const url = new URL(req.url, 'http://x');
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/public/index.html';
   const file = path.normalize(path.join(ROOT, p));
-  // Only the page and the vendored MediaPipe files are served.
+  // Only the app assets and vendored MediaPipe files are served.
   const allowed = [path.join(ROOT, 'public') + path.sep, path.join(ROOT, 'vendor') + path.sep];
   if (!allowed.some((dir) => file.startsWith(dir))) { res.writeHead(404); return res.end(); }
   try {
     const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'Content-Length': data.length,
+      'Cache-Control': cacheHeaderFor(p),
+    });
+    res.end(isHead ? undefined : data);
   } catch {
     res.writeHead(404);
     res.end();
   }
 }
 
-await mkdir(EMPTY_CWD, { recursive: true });
-await writeFile(path.join(EMPTY_CWD, SYSTEM_PROMPT_FILE), SYSTEM_PROMPT);
+if (ENABLE_DIAGRAM_API) {
+  await mkdir(EMPTY_CWD, { recursive: true });
+  await writeFile(path.join(EMPTY_CWD, SYSTEM_PROMPT_FILE), SYSTEM_PROMPT);
+}
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/api/ping') return sendJson(res, 200, { app: 'gesture-presenter', pid: process.pid });
-  if (req.url === '/api/diagram' && req.method === 'POST') return handleDiagram(req, res);
-  if (req.method === 'GET') return serveStatic(req, res);
+  const pathname = new URL(req.url, 'http://x').pathname;
+  const isHead = req.method === 'HEAD';
+  if (pathname === '/api/ping' && (req.method === 'GET' || isHead)) {
+    const payload = JSON.stringify({ app: 'veyra', pid: process.pid });
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(payload),
+      'Cache-Control': 'no-store',
+    });
+    return res.end(isHead ? undefined : payload);
+  }
+  if (pathname === '/api/diagram' && req.method === 'POST') {
+    if (!ENABLE_DIAGRAM_API) return sendJson(res, 404, { error: 'Diagram API disabled' });
+    return handleDiagram(req, res);
+  }
+  if (req.method === 'GET' || isHead) return serveStatic(req, res, isHead);
   res.writeHead(405);
   res.end();
 });
@@ -299,7 +326,7 @@ server.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Close the other copy of the app, or start with another PORT.` : e.message);
   process.exit(1);
 });
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`AI interactive interface is running. Open http://localhost:${PORT} in Chrome.`);
-  if (!findClaude()) console.log(`${NOT_FOUND} Music mode and the built in diagrams work without it.`);
+server.listen(PORT, HOST, () => {
+  const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
+  console.log(`Veyra is running on http://${displayHost}:${PORT} (bound ${HOST}:${PORT})`);
 });

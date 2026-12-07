@@ -1,5 +1,5 @@
 /**
- * AirStrings hand-first UI controller.
+ * Veyra hand-first UI controller.
  *
  * Maps webcam hand pointers (hover + stationary pinch-dwell click + horizontal
  * pinch-drag on sliders) onto DOM controls marked with `[data-hand]` or

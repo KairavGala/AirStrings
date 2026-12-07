@@ -1,5 +1,5 @@
 /**
- * AirStrings application wiring.
+ * Veyra application wiring.
  * Connects MediaPipe hand tracking + hand-first UI controls, full mouse fallback,
  * 3-mode Instrument Configuration (Guitar / Freeform / Both), Sampled + Synth banks,
  * per-instrument Effects Rack, and Multitrack Recording Studio.

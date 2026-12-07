@@ -1,4 +1,4 @@
-// Instrument registry for AirStrings: combines the 5 sampled guitars/bass (FluidR3_GM)
+// Instrument registry for Veyra: combines the 5 sampled guitars/bass (FluidR3_GM)
 // and the 7 original synthesized voices. Both banks are selectable independently per instrument.
 
 export const INSTRUMENTS = [

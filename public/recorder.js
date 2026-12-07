@@ -1,5 +1,5 @@
 /**
- * AirStrings Multitrack Recording Studio.
+ * Veyra Multitrack Recording Studio.
  *
  * Captures live instrument + effects output via `recDest` (isolated from
  * `playbackBus` so overdubbing never bleeds existing tracks into new takes),
@@ -490,7 +490,7 @@ export function createStudio() {
   function finishExport(res, sr, download) {
     if (!res) return null;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `airstrings-mix-${stamp}.wav`;
+    const filename = `veyra-mix-${stamp}.wav`;
     state.lastExport = { filename, byteLength: res.byteLength, durationSec: res.durationSec, sampleRate: sr };
     if (download && typeof document !== 'undefined' && res.blob) {
       const url = URL.createObjectURL(res.blob);

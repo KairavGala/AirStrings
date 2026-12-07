@@ -1,14 +1,14 @@
-# AirStrings Architecture
+# Veyra Architecture
 
-> **Current Stage:** Phase 2 Complete (Instrument Configuration System + Sampled Instrument Engine + Per-Instrument Effects Rack + Hand-First UI + Multitrack Recording Studio).
-> **Repo Root:** `C:\Users\kaira\Desktop\jarvis\AirStrings`
-> **Runtime:** Zero-dependency Node.js static/HTTP server (`server.mjs`) + vanilla ES modules (`public/*.js`) + vendored MediaPipe Hand Landmarker (`vendor/`).
+> **Current Stage:** Release-Ready (Veyra Rebrand + Render Deployment Preparation Complete).
+> **Local Repo Folder:** `C:\Users\kaira\Desktop\jarvis\AirStrings`
+> **Runtime:** Zero-dependency Node.js static/HTTP server (`server.mjs`, `package.json`) + vanilla ES modules (`public/*.js`) + vendored MediaPipe Hand Landmarker (`vendor/`).
 
 ---
 
 ## 1. Application Architecture
 
-AirStrings is a gesture-controlled virtual string instrument supporting three explicit operating configurations (**Guitar Only**, **Freeform Only**, and **Both**), a dual audio engine combining 5 keyzoned sampled instruments with 7 synthesized voices, independent per-instrument effects racks, hand-first webcam UI interaction with full mouse fallback, and an isolated multitrack recording studio.
+**Veyra** is a gesture-controlled virtual string instrument and creative music playground supporting three explicit operating configurations (**Guitar Only**, **Freeform Only**, and **Both**), a dual audio engine combining 5 keyzoned sampled instruments with 7 synthesized voices, independent per-instrument effects racks, hand-first webcam UI interaction with full mouse fallback, and an isolated multitrack recording studio.
 
 ### Module Map
 

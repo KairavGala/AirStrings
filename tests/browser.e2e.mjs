@@ -90,7 +90,22 @@ let cdp;
 
 try {
   const ping = await waitForJson(`http://127.0.0.1:${PORT}/api/ping`);
-  assert.equal(ping.app, 'gesture-presenter');
+  assert.equal(ping.app, 'veyra');
+
+  // Verify production Render server behavior: HEAD requests, cache headers, and legacy /api/diagram disabled by default
+  const headPing = await fetch(`http://127.0.0.1:${PORT}/api/ping`, { method: 'HEAD' });
+  assert.equal(headPing.status, 200);
+  const headRoot = await fetch(`http://127.0.0.1:${PORT}/`, { method: 'HEAD' });
+  assert.equal(headRoot.status, 200);
+  assert.equal(headRoot.headers.get('cache-control'), 'no-cache');
+  const headSample = await fetch(`http://127.0.0.1:${PORT}/public/samples/electric-clean/E2.mp3`, { method: 'HEAD' });
+  assert.equal(headSample.status, 200);
+  assert.equal(headSample.headers.get('cache-control'), 'public, max-age=604800');
+  const headVendor = await fetch(`http://127.0.0.1:${PORT}/vendor/vision_bundle.mjs`, { method: 'HEAD' });
+  assert.equal(headVendor.status, 200);
+  assert.equal(headVendor.headers.get('cache-control'), 'public, max-age=604800');
+  const diagramDisabled = await fetch(`http://127.0.0.1:${PORT}/api/diagram`, { method: 'POST', body: '{}' });
+  assert.equal(diagramDisabled.status, 404);
 
   const targets = await waitForJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
   const page = targets.find((t) => t.type === 'page' && t.url.includes(`127.0.0.1:${PORT}`));
@@ -116,12 +131,18 @@ try {
 
   // 1. Clean boot directly into AirStrings ('both' config) with 6 standard guitar strings & AudioContext ready
   const boot = await cdp.eval(`({
+    title: document.title,
+    brand: document.querySelector('.brand-name')?.textContent,
+    hasAirStringsText: document.body.innerText.includes('AirStrings') || document.body.innerText.includes('AIRSTRINGS'),
     on: __gp.music.on,
     config: __gp.music.config,
     strings: __gp.music.strings.map(s => ({ kind: s.kind, label: s.label, midi: s.midi, locked: s.locked })),
     soundReady: __gp.soundState().ready,
     hasSelect: document.querySelectorAll('select').length
   })`);
+  assert.ok(boot.title.includes('Veyra'));
+  assert.equal(boot.brand, 'VEYRA');
+  assert.equal(boot.hasAirStringsText, false, 'Rendered UI must not show old AirStrings branding');
   assert.equal(boot.on, true);
   assert.equal(boot.config, 'both');
   assert.equal(boot.soundReady, true);

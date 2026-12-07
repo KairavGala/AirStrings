@@ -1,4 +1,4 @@
-// AirStrings audio router: supports both Sampled instruments (sampler.js) and the
+// Veyra audio router: supports both Sampled instruments (sampler.js) and the
 // 7 original synthesized voices (voices.js / metal.js), routed into independent
 // guitar/freeform channels in effects.js with per-instrument FX, volume, bowing, and ducking.
 

@@ -1,4 +1,4 @@
-// Sample-based instrument playback engine for AirStrings.
+// Sample-based instrument playback engine for Veyra.
 // Loads sparse multi-pitch keyzones from /public/samples/<bank>/ (FluidR3_GM, CC BY 3.0),
 // decodes via Web Audio AudioContext, and shapes attack, velocity warmth, sustain, and bowing.
 

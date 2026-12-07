@@ -1,4 +1,4 @@
-// AirStrings unified music engine: supports 3 explicit instrument configurations
+// Veyra unified music engine: supports 3 explicit instrument configurations
 // ('guitar' | 'freeform' | 'both'), independent state preservation across switches,
 // independent per-instrument sampled/synth routing, length-based Freeform pitch,
 // and hand-first / mouse-fallback plucking with diagnostics.
