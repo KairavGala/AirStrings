@@ -73,15 +73,22 @@ export function checkTouches(hands) {
 
 export function releaseAll() { end(0); end(1); }
 
-/** Strings an octave or a fifth away from the plucked one answer quietly. */
-export function resonate(src, strings, now, delay) {
+const MAX_SYM_PER_PLUCK = 3;
+
+/** Strings an octave or a fifth away from the plucked one answer quietly within the same instrument group. */
+export function resonate(src, strings, now, delay, opts = null) {
+  if (src.muted) return;
   const sp = resolvePitch(src);
+  const srcKind = src.kind || 'freeform';
+  let fired = 0;
   for (const o of strings) {
-    if (o === src || o.creating) continue;
+    if (o === src || o.creating || o.muted) continue;
+    if ((o.kind || 'freeform') !== srcKind) continue;
     const op = resolvePitch(o);
     const diff = Math.abs(op.midi - sp.midi);
-    if ((Math.abs(diff - 7) < 0.01 || Math.abs(diff - 12) < 0.01) && sympathetic(op, o, delay)) {
+    if ((Math.abs(diff - 7) < 0.01 || Math.abs(diff - 12) < 0.01) && sympathetic(op, o, delay, opts)) {
       o.symAt = now + delay * 1000;
+      if (++fired >= MAX_SYM_PER_PLUCK) break;
     }
   }
 }

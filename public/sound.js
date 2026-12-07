@@ -18,7 +18,10 @@ const lastAt = {};
 /** Creates or resumes the audio context. Call from a user gesture (autoplay rule). */
 export function unlockAudio() {
   if (!ac) {
-    ac = new AudioContext({ latencyHint: 'interactive' });
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) return;
+    try { ac = new AC({ latencyHint: 'interactive' }); }
+    catch { ac = new AC(); }
     master = ac.createGain();
     master.gain.value = 0.22;
     master.connect(ac.destination);
@@ -27,7 +30,7 @@ export function unlockAudio() {
     const ch = noise.getChannelData(0);
     for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
   }
-  if (ac.state === 'suspended') ac.resume();
+  if (ac.state === 'suspended' && typeof ac.resume === 'function') ac.resume().catch(() => {});
 }
 
 export function cycleSet() { set = (set + 1) % SETS.length; return SETS[set]; }

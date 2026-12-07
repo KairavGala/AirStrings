@@ -8,12 +8,13 @@
 // accent colour only: a crisp oscilloscope like standing wave, a welding spray, a thin ring.
 
 import { hands } from './tracking.js';
-import { NOTES, linger, ECHO_S, echoFb, isTrippy, resolvePitch } from './pluck.js';
+import { NOTES, lingerFor, ECHO_S, echoFb, isTrippy, resolvePitch } from './pluck.js';
 import { tauFor, pitchNorm } from './voices.js';
 import { FONT, glowStroke } from './diagram.js';
 import { drawSparks, glow, cssOf, isFire } from './sparks.js';
-import { music, fx, hueColor, freeformState } from './music.js';
-import { musicLook, accent } from './musiclook.js';
+import { music, fx, hueColor, guitarState, freeformState, hasGuitarActive, hasFreeformActive } from './music.js';
+import { GUITAR_ZONE_BOTH, GUITAR_ZONE_SOLO } from './guitar.js';
+import { musicLook, accentFor } from './musiclook.js';
 
 const scalePos = (p) => (p.idx >= 0 ? p.idx : pitchNorm(p) * (NOTES.length - 1));
 
@@ -70,9 +71,11 @@ const ARC_FLARE_MS = 160;        // a small white point at the pluck
  * shape, not colour: higher notes have more nodes and a faster shimmer, lower ones swing
  * wide and slow. Brightness follows loudness.
  */
-function drawArcString(ctx, s, now, lm) {
+function drawArcString(ctx, s, now, bandLimit) {
   const ax = s.ax * W, ay = s.ay * H, bx = s.bx * W, by = s.by * H;
   if (s.muted) return drawMutedString(ctx, s, ax, ay, bx, by);
+  const instId = s.kind === 'guitar' ? guitarState.instrumentId : freeformState.instrumentId;
+  const lm = lingerFor(instId);
   const len = Math.hypot(bx - ax, by - ay) || 1;
   const ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy, ny = ux;
   const p = resolvePitch(s), n = scalePos(p);
@@ -87,7 +90,9 @@ function drawArcString(ctx, s, now, lm) {
   const scale = H * Math.min(1, len / (W * 0.12));
   // Swing: wide for low notes, tight for high ones; a held or ringing note keeps a fine steady one.
   const A = (env * (0.05 - n * 0.0022) + Math.max(body * 0.004, s.bowed ? 0.004 : 0)) * scale;
-  const ac = accent(), w = 2 * Math.PI * fv * age;
+  const ac = accentFor(instId), w = 2 * Math.PI * fv * age;
+  const isSelected = (s.kind === 'guitar' && s.stringIndex === guitarState.selectedIndex)
+    || (s.kind !== 'guitar' && s === freeformState.selected);
   for (let k = 0; k <= SEGS; k++) {
     const f = k / SEGS;
     offs[k] = A === 0 ? 0 : A * (Math.sin(modes * Math.PI * f) * Math.cos(modes * w) * 0.8 + Math.sin(Math.PI * f) * Math.cos(w) * 0.35);
@@ -107,8 +112,8 @@ function drawArcString(ctx, s, now, lm) {
       ctx.lineWidth = 6; ctx.globalAlpha = 0.45 * e; ctx.stroke();   // narrow accent halo
       ctx.lineWidth = 3; ctx.globalAlpha = 0.55 * e; ctx.stroke();
     }
-    ctx.strokeStyle = !s.locked && s === freeformState.selected ? '#e6bd70' : '#fff';
-    ctx.lineWidth = s.held ? 2.5 : 1.2 + 0.6 * e;
+    ctx.strokeStyle = isSelected ? '#e6bd70' : '#fff';
+    ctx.lineWidth = s.held ? 2.5 : (s.kind === 'guitar' ? 1.1 + s.stringIndex * 0.14 : 1.2) + 0.6 * e;
     ctx.globalAlpha = 0.75 + 0.25 * e; ctx.stroke();
     if (sym > 0.02 && e <= 0.02) {
       // A sympathetic answer: a faint accent hairline vibration, no glow.
@@ -127,7 +132,7 @@ function drawArcString(ctx, s, now, lm) {
     }
   }
   ticksAndLabel(ctx, s, ax, ay, ux, uy, nx, ny, p.label);
-  drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy);
+  drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy, now);
   if (age >= 0 && age < 1 && !s.creating) {
     const ms = now - s.at;
     if (ms < ARC_FLARE_MS) glow(ctx, s.flareX, s.flareY, fs * (1.4 + 1.6 * s.amp), (1 - ms / ARC_FLARE_MS) * 1.2, 0);
@@ -163,21 +168,22 @@ function ticksAndLabel(ctx, s, ax, ay, ux, uy, nx, ny, label = resolvePitch(s).l
 function drawMutedString(ctx, s, ax, ay, bx, by) {
   const len = Math.hypot(bx - ax, by - ay) || 1;
   const ux = (bx - ax) / len, uy = (by - ay) / len;
+  const isSel = s.kind === 'guitar' && s.stringIndex === guitarState.selectedIndex;
   DASH[0] = fs * 0.3; DASH[1] = fs * 0.3;
   ctx.setLineDash(DASH);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = isSel ? 'rgba(212, 168, 87, 0.5)' : 'rgba(255, 255, 255, 0.32)';
+  ctx.lineWidth = isSel ? 1.4 : 1;
+  ctx.globalAlpha = 0.48;
   ctx.beginPath();
   ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
   ctx.stroke();
   ctx.setLineDash(NO_DASH);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = isSel ? '#d4a857' : 'rgba(255, 255, 255, 0.5)';
+  ctx.globalAlpha = 0.75;
   ctx.fillText(`× ${s.openLabel || resolvePitch(s).label}`, ax - ux * fs * 1.35, ay - uy * fs * 1.35);
 }
 
-function drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy) {
+function drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy, now) {
   if (!s.locked && !s.creating && (s === freeformState.selected || s.held)) {
     ctx.strokeStyle = '#d4a857';
     ctx.fillStyle = 'rgba(212, 168, 87, 0.25)';
@@ -190,17 +196,29 @@ function drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy) {
       ctx.stroke();
     }
   }
-  if (s.locked && s.fret > 0) {
+  if (s.kind === 'guitar' && s.fret > 0) {
     ctx.fillStyle = '#d4a857';
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.8;
     ctx.fillText(`F${s.fret}`, bx + ux * fs * 1.1, by + uy * fs * 1.1);
+  }
+  const flashMs = now - (s.pluckFlashAt || -1e9);
+  if (flashMs >= 0 && flashMs < 180 && Number.isFinite(s.flareX)) {
+    const t = flashMs / 180;
+    ctx.beginPath();
+    ctx.arc(s.flareX, s.flareY, fs * (0.35 + 0.9 * t), 0, Math.PI * 2);
+    ctx.strokeStyle = '#e6bd70';
+    ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 0.65 * (1 - t);
+    ctx.stroke();
   }
 }
 
-function drawString(ctx, s, now, lm) {
-  if (musicLook.arc) return drawArcString(ctx, s, now, lm);
+function drawString(ctx, s, now, bandLimit) {
+  if (musicLook.arc) return drawArcString(ctx, s, now, bandLimit);
   const ax = s.ax * W, ay = s.ay * H, bx = s.bx * W, by = s.by * H;
   if (s.muted) return drawMutedString(ctx, s, ax, ay, bx, by);
+  const instId = s.kind === 'guitar' ? guitarState.instrumentId : freeformState.instrumentId;
+  const lm = lingerFor(instId);
   const len = Math.hypot(bx - ax, by - ay) || 1;
   const ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy, ny = ux;
   const p = resolvePitch(s), n = scalePos(p);
@@ -218,6 +236,8 @@ function drawString(ctx, s, now, lm) {
   const fv = 3 + n * 0.7;
   for (let k = 0; k <= SEGS; k++) offs[k] = wave(s, k / SEGS, age, A, fv);
   const col = hueColor(n);
+  const isSelected = (s.kind === 'guitar' && s.stringIndex === guitarState.selectedIndex)
+    || (s.kind !== 'guitar' && s === freeformState.selected);
   if (s.creating) {
     DASH[0] = fs * 0.45; DASH[1] = fs * 0.35;
     ctx.setLineDash(DASH);
@@ -235,7 +255,9 @@ function drawString(ctx, s, now, lm) {
       // Prism: spectrum bands fanned around the wave, wider while loud, merging as it dies.
       // In the fire look the bands are neighbouring heats: red, orange and a white hot core.
       const spread = e * 1.6;
-      for (let b = 0; b < BANDS; b++) {
+      const startB = bandLimit < BANDS ? 1 : 0;
+      const endB = bandLimit < BANDS ? BANDS - 1 : BANDS;
+      for (let b = startB; b < endB; b++) {
         const c = Math.max(5, Math.min(14, col + (b - 2) * 2));
         ctx.strokeStyle = cssOf(c);
         trace(ctx, ax, ay, bx, by, nx, ny, (b - 2) * spread);
@@ -245,12 +267,12 @@ function drawString(ctx, s, now, lm) {
       trace(ctx, ax, ay, bx, by, nx, ny, 0);
       ctx.lineWidth = fs * 1.5 * dk; ctx.globalAlpha = 0.1 * e * dk; ctx.stroke();
       ctx.lineWidth = fs * 0.55 * dk; ctx.globalAlpha = 0.3 * e * dk; ctx.stroke();
-      ctx.strokeStyle = '#fff';
+      ctx.strokeStyle = isSelected ? '#f4d390' : '#fff';
       ctx.lineWidth = 1.8; ctx.globalAlpha = 0.6 + 0.4 * (1 - e); ctx.stroke();
     } else {
-      ctx.strokeStyle = !s.locked && s === freeformState.selected ? '#e6bd70' : '#fff';
+      ctx.strokeStyle = isSelected ? '#e6bd70' : '#fff';
       trace(ctx, ax, ay, bx, by, nx, ny, 0);
-      glowStroke(ctx, 0.9, s.held ? 2.5 : 1);
+      glowStroke(ctx, 0.9, s.held ? 2.5 : (s.kind === 'guitar' ? 0.9 + s.stringIndex * 0.12 : 1));
       if (s.held) { ctx.lineWidth = 3; ctx.globalAlpha = 1; ctx.stroke(); }   // grabbed: brighter and thicker
       if (glowEnv > 0.02) {
         ctx.strokeStyle = cssOf(col);
@@ -265,7 +287,7 @@ function drawString(ctx, s, now, lm) {
     }
   }
   // Ruler ticks and end caps.
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = isSelected ? '#e6bd70' : '#fff';
   ctx.beginPath();
   const tick = fs * 0.18, cap = fs * 0.45;
   for (let k = 2; k < SEGS - 1; k += 2) {
@@ -278,10 +300,10 @@ function drawString(ctx, s, now, lm) {
   }
   ctx.lineWidth = 1; ctx.globalAlpha = 0.45; ctx.stroke();
   if (age >= 0 && age < 3.5 && !s.creating) effects(ctx, s, now, age, ax, ay, bx, by, col);
-  ctx.fillStyle = !s.locked && s === freeformState.selected ? '#e6bd70' : '#fff';
-  ctx.globalAlpha = s.creating ? 0.95 : 0.65;
+  ctx.fillStyle = isSelected ? '#e6bd70' : '#fff';
+  ctx.globalAlpha = s.creating ? 0.95 : 0.7;
   ctx.fillText(p.label, ax - ux * fs * 1.1, ay - uy * fs * 1.1);
-  drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy);
+  drawHandlesAndBadge(ctx, s, ax, ay, bx, by, ux, uy, now);
 }
 
 /** Flare, shockwave ring, light pulse to the ends with glints, and the echo re-pulses. */
@@ -351,17 +373,50 @@ function drawArcs(ctx, now) {
   }
 }
 
-export function drawMusic(ctx, now, w, h, f) {
+function drawZones(ctx) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  const labelSize = Math.max(10, Math.round(fs * 0.46));
+  ctx.font = `600 ${labelSize}px ${FONT}`;
+  ctx.textBaseline = 'middle';
+  const soloGuitar = music.config === 'guitar';
+  const zone = soloGuitar ? GUITAR_ZONE_SOLO : GUITAR_ZONE_BOTH;
+  if (hasGuitarActive()) {
+    const gx0 = zone.ax * W, gx1 = zone.bx * W;
+    const gy0 = zone.yTop * H - fs * 0.7, gy1 = zone.yBottom * H + fs * 0.7;
+    ctx.fillStyle = 'rgba(14, 16, 22, 0.24)';
+    ctx.strokeStyle = 'rgba(212, 168, 87, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(gx0 - fs * 1.8, gy0, (gx1 - gx0) + fs * 3.4, gy1 - gy0, 10) : ctx.rect(gx0 - fs * 1.8, gy0, (gx1 - gx0) + fs * 3.4, gy1 - gy0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(212, 168, 87, 0.58)';
+    ctx.fillText(`GUITAR  ·  ${guitarState.chord.toUpperCase()}`, gx0 - fs * 1.1, gy0 - fs * 0.55);
+  }
+  if (hasFreeformActive()) {
+    const freeCount = music.strings.filter((s) => s.kind !== 'guitar').length;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    const fxX = W * 0.94, fy = zone.yTop * H - fs * 1.25;
+    ctx.fillText(freeCount ? `FREEFORM  ·  ${freeCount} STRING${freeCount === 1 ? '' : 'S'}` : 'FREEFORM  ·  PINCH BOTH HANDS OR SHIFT+DRAG TO CREATE', fxX, fy);
+  }
+  ctx.restore();
+}
+
+export function drawMusic(ctx, now, w, h, f, hideZones = false) {
   W = w; H = h; fs = f;
   ctx.clearRect(0, 0, W, H);
+  if (!hideZones) drawZones(ctx);
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.font = `500 ${Math.round(fs * 0.55)}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const lm = linger();
-  for (const s of music.strings) drawString(ctx, s, now, lm);
+  const bandLimit = music.strings.length > 14 ? 3 : BANDS;
+  for (const s of music.strings) drawString(ctx, s, now, bandLimit);
   drawArcs(ctx, now);
   drawSparks(ctx, musicLook.arc);
   // A hard strum: in the arc look a brief white line along the frame edge, else a bloom over the frame.

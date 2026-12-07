@@ -229,6 +229,9 @@ export async function startTracking(videoEl) {
   }
 
   let lastTs = -1;
+  const scheduleFrame = typeof video.requestVideoFrameCallback === 'function'
+    ? (fn) => video.requestVideoFrameCallback(fn)
+    : (fn) => requestAnimationFrame(() => fn(performance.now()));
   const onFrame = (now) => {
     // detectForVideo needs strictly increasing timestamps.
     const ts = now > lastTs ? now : lastTs + 1;
@@ -237,9 +240,9 @@ export async function startTracking(videoEl) {
     const res = landmarker.detectForVideo(detectSource(), ts);
     detectStats.ms += 0.1 * (performance.now() - d0 - detectStats.ms);
     if (!testMode) assign(res, now);
-    video.requestVideoFrameCallback(onFrame);
+    scheduleFrame(onFrame);
   };
-  video.requestVideoFrameCallback(onFrame);
+  scheduleFrame(onFrame);
   return 'camera on, hands tracking';
 }
 

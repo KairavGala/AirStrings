@@ -1,42 +1,275 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
-<title>AI interactive interface</title>
-<link rel="stylesheet" href="/public/style.css">
-<link rel="stylesheet" href="/public/glass.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AirStrings — Gesture-Controlled Virtual String Instrument</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/public/style.css">
 </head>
 <body>
-<div id="stage">
-  <video id="cam" playsinline muted></video>
-  <div id="glassUnder"></div>
-  <video id="screen" class="hidden" playsinline muted></video>
-  <canvas id="fx"></canvas>
-  <canvas id="mx" class="faded"></canvas>
-  <div id="glass"></div>
-  <div id="live"><div class="head"></div><div class="hands"><canvas></canvas><div class="hint">show a hand</div></div><div class="meters"><div class="meter"><div class="track"><i class="fill"></i><i class="tick"></i><span class="tlab">pinch</span></div><span class="val"></span></div><div class="meter"><div class="track"><i class="fill"></i><i class="tick"></i><span class="tlab">pinch</span></div><span class="val"></span></div></div><div class="claude"></div></div>
-  <div id="frameRect"></div>
-  <div id="glassCursors"></div>
-  <div id="holdRings"></div>
-  <div id="tags" class="hidden"></div>
-  <div id="clapRing"></div>
-  <div id="modeLabel" class="hidden">MUSIC</div>
-  <div id="swipeRead" class="hidden"></div>
-  <div id="caption" class="hidden"><span class="dot"></span><span id="captionText"></span></div>
-  <form id="typeBox" class="hidden"><input id="typeInput" type="text" placeholder="Type a topic, Enter to draw" autocomplete="off"></form>
-  <div id="legend">
-    <div><b>Space</b> hold to speak</div>
-    <div><b>D</b> demo &nbsp; <b>W</b> how this works &nbsp; <b>T</b> type &nbsp; <b>C</b> clear &nbsp; <b>B</b> back</div>
-    <div><b>S</b> share a window (not the whole screen) &nbsp; <b>Shift S</b> arm it for the frame gesture</div>
-    <div><b>F</b> forward &nbsp; <b>K</b> or a clap: music mode &nbsp; <b>P</b> harp strings &nbsp; <b>V</b> or <b>1</b> to <b>7</b> string voice &nbsp; <b>A</b> phrase &nbsp; <b>Z</b> music look: fire, arc, spectrum</div>
-    <div><b>Y</b> string sound: trippy or dry &nbsp; <b>J</b> drone</div>
-    <div><b>U</b> look &nbsp; <b>G</b> glass blur &nbsp; <b>O</b> flow &nbsp; <b>R</b> reveal: <span id="revealState">off</span> &nbsp; <b>&rarr;</b> next &nbsp; <b>&larr;</b> hide</div>
-    <div><b>N</b> sound set &nbsp; <b>M</b> mute &nbsp; <b>H</b> hands &nbsp; <b>X</b> record &nbsp; <b>I</b> explain layer &nbsp; <b>L</b> hide this</div>
-    <div id="status">starting</div>
+  <div id="stage">
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="mx"></canvas>
+
+    <!-- Primary Top HUD -->
+    <header id="hud" role="toolbar" aria-label="AirStrings Controls">
+      <div class="hud-group hud-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">AIRSTRINGS</span>
+        <button id="btn-camera" class="pill pill-cam" data-hand type="button" title="Toggle webcam hand tracking (Space)">
+          <span id="cam-dot" class="status-dot"></span>
+          <span id="cam-label">Mouse Mode</span>
+        </button>
+      </div>
+
+      <div class="hud-group hud-configs" id="config-pills" role="group" aria-label="Instrument Configuration">
+        <button class="pill cfg-pill" data-config="guitar" data-hand type="button">Guitar</button>
+        <button class="pill cfg-pill" data-config="freeform" data-hand type="button">Freeform</button>
+        <button class="pill cfg-pill is-active" data-config="both" data-hand type="button">Both</button>
+      </div>
+
+      <div class="hud-group hud-context" id="hud-guitar">
+        <button id="btn-guitar-voice" class="pill pill-voice" data-hand type="button">
+          <span id="guitar-sample-dot" class="sample-dot ready"></span>
+          <span>Gtr: <strong id="lbl-guitar-voice">Clean Electric</strong></span>
+        </button>
+        <div id="chord-pills" class="pill-strip" role="group" aria-label="Guitar Chords">
+          <button class="pill chord-pill is-active" data-chord="open" data-hand type="button">Open</button>
+          <button class="pill chord-pill" data-chord="C" data-hand type="button">C</button>
+          <button class="pill chord-pill" data-chord="G" data-hand type="button">G</button>
+          <button class="pill chord-pill" data-chord="D" data-hand type="button">D</button>
+          <button class="pill chord-pill" data-chord="Am" data-hand type="button">Am</button>
+          <button class="pill chord-pill" data-chord="Em" data-hand type="button">Em</button>
+          <button class="pill chord-pill" data-chord="F" data-hand type="button">F</button>
+        </div>
+      </div>
+
+      <div class="hud-group hud-context" id="hud-freeform">
+        <button id="btn-freeform-voice" class="pill pill-voice" data-hand type="button">
+          <span id="freeform-sample-dot" class="sample-dot ready"></span>
+          <span>Free: <strong id="lbl-freeform-voice">Clean Guitar</strong></span>
+        </button>
+      </div>
+
+      <div class="hud-group hud-utility">
+        <button id="btn-fx" class="pill" data-hand type="button">FX</button>
+        <button id="btn-studio" class="pill" data-hand type="button">
+          <span id="studio-rec-dot" class="rec-dot"></span>Studio
+        </button>
+        <div class="slider-pill" title="Master Volume">
+          <span class="slider-lbl">Vol</span>
+          <input id="rng-master" type="range" min="0" max="1" step="0.01" value="0.88"
+            data-hand-slider data-hand-label="Master" data-hand-unit="%">
+        </div>
+        <button id="btn-mute" class="pill" data-hand type="button" title="Mute all audio (M)">Mute</button>
+        <button id="btn-landmarks" class="pill" data-hand type="button" title="Toggle 21-point hand landmarks (H)">21-Pt</button>
+        <button id="btn-clear-screen" class="pill" data-hand type="button" title="Hide all UI panels without stopping strings or recording (U)">Clear Screen</button>
+        <button id="btn-settings" class="pill" data-hand type="button" title="Visuals, sensitivity &amp; diagnostics">Setup</button>
+      </div>
+    </header>
+
+    <!-- Hand-Friendly Expandable Popover Trays -->
+    <section id="tray-tuning" class="hand-tray" aria-label="Guitar Tuning Tray">
+      <div class="tray-head">
+        <span>Guitar Tuning</span>
+        <button class="pill pill-sm tray-close" data-close-tray="tray-tuning" data-hand type="button">Done</button>
+      </div>
+      <div id="tuning-list" class="tray-grid"></div>
+    </section>
+
+    <section id="tray-guitar-voice" class="hand-tray tray-wide" aria-label="Guitar Instrument Selector">
+      <div class="tray-head">
+        <span>Guitar Instrument Bank</span>
+        <button class="pill pill-sm tray-close" data-close-tray="tray-guitar-voice" data-hand type="button">Done</button>
+      </div>
+      <div id="guitar-voice-list" class="voice-tray-body"></div>
+    </section>
+
+    <section id="tray-freeform-voice" class="hand-tray tray-wide" aria-label="Freeform Instrument Selector">
+      <div class="tray-head">
+        <span>Freeform Instrument Bank</span>
+        <button class="pill pill-sm tray-close" data-close-tray="tray-freeform-voice" data-hand type="button">Done</button>
+      </div>
+      <div id="freeform-voice-list" class="voice-tray-body"></div>
+    </section>
+
+    <section id="tray-freeform-note" class="hand-tray" aria-label="Freeform Pitch Control">
+      <div class="tray-head">
+        <span>Freeform Pitch Mode</span>
+        <button class="pill pill-sm tray-close" data-close-tray="tray-freeform-note" data-hand type="button">Done</button>
+      </div>
+      <div class="tray-row">
+        <button id="btn-auto-pitch" class="pill is-active" data-hand type="button">Auto Length Pitch</button>
+        <button class="pill scale-pill is-active" data-scale="chromatic" data-hand type="button">Chromatic</button>
+        <button class="pill scale-pill" data-scale="pentatonic" data-hand type="button">Pentatonic</button>
+      </div>
+      <div class="tray-row">
+        <button id="btn-oct-down" class="pill" data-hand type="button">− Oct</button>
+        <span id="lbl-freeform-oct" class="tray-readout">Octave 3</span>
+        <button id="btn-oct-up" class="pill" data-hand type="button">+ Oct</button>
+      </div>
+      <div id="note-grid" class="note-grid"></div>
+    </section>
+
+    <!-- Centered Reachable Bottom Docks -->
+    <div id="bottom-docks">
+      <aside id="guitar-dock" class="dock dock-left" aria-label="Guitar String and Fret Controls">
+        <button id="btn-tuning" class="pill" data-hand type="button">Tuning: <strong id="lbl-tuning">Standard</strong></button>
+        <div class="dock-sep"></div>
+        <div id="string-tabs" class="pill-strip"></div>
+        <div class="dock-sep"></div>
+        <span id="guitar-sel-label" class="dock-readout">S6 · E2 · Fret 0</span>
+        <button id="btn-fret-down" class="pill pill-step" data-hand type="button">− Fret</button>
+        <span id="guitar-fret-val" class="fret-badge">0</span>
+        <button id="btn-fret-up" class="pill pill-step" data-hand type="button">+ Fret</button>
+        <button id="btn-fret-mute" class="pill" data-hand type="button">Mute</button>
+      </aside>
+
+      <aside id="freeform-dock" class="dock dock-right" aria-label="Freeform String Controls">
+        <button id="btn-add-string" class="pill pill-accent" data-hand type="button">+ String</button>
+        <button id="btn-freeform-note" class="pill" data-hand type="button">Pitch: Auto</button>
+        <button id="btn-chord-preset" class="pill" data-hand type="button">Preset</button>
+        <button id="btn-del-string" class="pill pill-danger" data-hand type="button" disabled>Delete</button>
+        <button id="btn-clear-freeform" class="pill" data-hand type="button">Clear Strings</button>
+      </aside>
+    </div>
+
+    <!-- Effects Rack Drawer -->
+    <aside id="drawer-fx" class="drawer" aria-label="Effects Rack">
+      <div class="drawer-head">
+        <div class="pill-strip">
+          <button class="pill fx-ch-tab is-active" data-fx-ch="guitar" data-hand type="button">Guitar Channel</button>
+          <button class="pill fx-ch-tab" data-fx-ch="freeform" data-hand type="button">Freeform Channel</button>
+        </div>
+        <div class="drawer-actions">
+          <button id="btn-fx-reset" class="pill pill-sm" data-hand type="button">Reset</button>
+          <button id="btn-fx-close" class="pill pill-sm" data-hand type="button">Close</button>
+        </div>
+      </div>
+      <div class="fx-grid">
+        <label class="fx-row">
+          <span>Channel Vol</span>
+          <input id="fx-volume" type="range" min="0" max="1.4" step="0.02" value="0.9" data-hand-slider data-hand-label="Channel Vol" data-hand-unit="%">
+          <strong id="val-fx-volume">90%</strong>
+        </label>
+        <label class="fx-row">
+          <span>Reverb</span>
+          <input id="fx-reverb" type="range" min="0" max="1" step="0.02" value="0.22" data-hand-slider data-hand-label="Reverb" data-hand-unit="%">
+          <strong id="val-fx-reverb">22%</strong>
+        </label>
+        <label class="fx-row">
+          <span>Delay</span>
+          <input id="fx-delay" type="range" min="0" max="1" step="0.02" value="0.14" data-hand-slider data-hand-label="Delay" data-hand-unit="%">
+          <strong id="val-fx-delay">14%</strong>
+        </label>
+        <label class="fx-row">
+          <span>Chorus</span>
+          <input id="fx-chorus" type="range" min="0" max="1" step="0.02" value="0.12" data-hand-slider data-hand-label="Chorus" data-hand-unit="%">
+          <strong id="val-fx-chorus">12%</strong>
+        </label>
+        <label class="fx-row">
+          <span>Distortion</span>
+          <input id="fx-distortion" type="range" min="0" max="1" step="0.02" value="0" data-hand-slider data-hand-label="Distortion" data-hand-unit="%">
+          <strong id="val-fx-distortion">0%</strong>
+        </label>
+        <label class="fx-row">
+          <span>EQ Low</span>
+          <input id="fx-eqLow" type="range" min="-12" max="12" step="0.5" value="0" data-hand-slider data-hand-label="EQ Low" data-hand-unit="dB">
+          <strong id="val-fx-eqLow">0 dB</strong>
+        </label>
+        <label class="fx-row">
+          <span>EQ Mid</span>
+          <input id="fx-eqMid" type="range" min="-12" max="12" step="0.5" value="0" data-hand-slider data-hand-label="EQ Mid" data-hand-unit="dB">
+          <strong id="val-fx-eqMid">0 dB</strong>
+        </label>
+        <label class="fx-row">
+          <span>EQ High</span>
+          <input id="fx-eqHigh" type="range" min="-12" max="12" step="0.5" value="0" data-hand-slider data-hand-label="EQ High" data-hand-unit="dB">
+          <strong id="val-fx-eqHigh">0 dB</strong>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Multitrack Recording Studio Drawer -->
+    <aside id="drawer-studio" class="drawer drawer-wide" aria-label="Recording Studio">
+      <div class="drawer-head">
+        <span class="drawer-title">Recording Studio · Clean Overdub Bus</span>
+        <span id="studio-time" class="timecode">00:00.0 / 00:00.0</span>
+        <button id="btn-studio-close" class="pill pill-sm" data-hand type="button">Close</button>
+      </div>
+      <div class="transport-bar">
+        <button id="btn-rec" class="pill pill-rec" data-hand type="button">● Record</button>
+        <button id="btn-play" class="pill" data-hand type="button">▶ Play</button>
+        <button id="btn-stop" class="pill" data-hand type="button">■ Stop</button>
+        <button id="btn-loop" class="pill" data-hand type="button">↻ Loop</button>
+        <button id="btn-export-wav" class="pill pill-accent" data-hand type="button">↓ Export WAV</button>
+        <button id="btn-clear-tracks" class="pill pill-danger" data-hand type="button">Clear All</button>
+      </div>
+      <div id="studio-timeline-wrap">
+        <canvas id="studio-timeline" width="520" height="68"></canvas>
+      </div>
+      <div id="studio-tracks" class="studio-tracks">
+        <div class="empty-tracks">No recorded takes yet. Press ● Record to capture live guitar or freeform performance.</div>
+      </div>
+    </aside>
+
+    <!-- Settings & Diagnostics Drawer -->
+    <aside id="drawer-settings" class="drawer" aria-label="Setup and Diagnostics">
+      <div class="drawer-head">
+        <span class="drawer-title">Instrument Setup &amp; Diagnostics</span>
+        <button id="btn-settings-close" class="pill pill-sm" data-hand type="button">Close</button>
+      </div>
+      <div class="settings-section">
+        <div class="settings-lbl">Visual Theme</div>
+        <div class="pill-strip">
+          <button class="pill look-pill" data-look="arc" data-hand type="button">Electric</button>
+          <button class="pill look-pill is-active" data-look="fire" data-hand type="button">Warm Obsidian</button>
+          <button class="pill look-pill" data-look="prism" data-hand type="button">Prism</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-lbl">Pluck Sensitivity</div>
+        <div class="pill-strip">
+          <button class="pill sens-pill" data-sens="low" data-hand type="button">Gentle</button>
+          <button class="pill sens-pill is-active" data-sens="normal" data-hand type="button">Standard</button>
+          <button class="pill sens-pill" data-sens="high" data-hand type="button">Crisp</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-lbl">Synthesis &amp; Feel</div>
+        <div class="pill-strip">
+          <button id="btn-trippy" class="pill is-active" data-hand type="button">Sustain &amp; Echo</button>
+          <button id="btn-drone" class="pill" data-hand type="button">Ambient Drone</button>
+          <button id="btn-phrase" class="pill" data-hand type="button">Arp Phrase</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-lbl">Overlays &amp; View</div>
+        <div class="pill-strip">
+          <button id="btn-landmarks-setup" class="pill" data-hand type="button">21-Pt Landmarks (H)</button>
+          <button id="btn-diag-toggle" class="pill" data-hand type="button">Diagnostics (D)</button>
+          <button id="btn-clear-setup" class="pill" data-hand type="button">Clear Screen (U)</button>
+        </div>
+      </div>
+      <div class="diag-grid">
+        <div><span>Tracking</span><strong id="diag-tracking">Mouse Fallback</strong></div>
+        <div><span>Polyphony</span><strong id="diag-voices">0 / 24</strong></div>
+        <div><span>Render</span><strong id="diag-fps">— fps</strong></div>
+        <div><span>Samples</span><strong id="diag-samples">0 / 5 cached</strong></div>
+      </div>
+    </aside>
+
+    <!-- Independent Live Diagnostics Overlay (D) -->
+    <aside id="diag-overlay" class="diag-overlay" aria-label="Diagnostics Overlay"></aside>
+
+    <!-- Subtle Restore UI pill shown only in Clear Screen mode -->
+    <button id="btn-exit-clear" class="pill exit-clear-pill" data-hand type="button" title="Restore Interface (U / Esc)">Show Controls (U)</button>
+
+    <!-- Subtle bottom interaction hint -->
+    <div id="status-pill">Hold pinch to click controls (H: Landmarks · D: Diagnostics · U: Clear Screen)</div>
   </div>
-</div>
-<script type="module" src="/public/main.js"></script>
+
+  <script src="/public/main.js" type="module"></script>
 </body>
 </html>

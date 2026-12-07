@@ -253,13 +253,13 @@ const ceilCurve = (() => {
  * The end of a bus: a 28 Hz high pass (inaudible; it removes DC and sub rumble that small
  * speakers cannot play but still have to move for), and for the amp bus the soft ceiling.
  */
-export function masterTail(ac, from, ceiling) {
+export function masterTail(ac, from, ceiling, dest = ac.destination) {
   const hp = biquad(ac, 'highpass', 28, 0.7);
   from.connect(hp);
-  if (!ceiling) { hp.connect(ac.destination); return; }
+  if (!ceiling) { hp.connect(dest); return; }
   const pre = ac.createGain(); pre.gain.value = 0.5;
   const sh = ac.createWaveShaper(); sh.curve = ceilCurve; sh.oversample = '4x';
-  hp.connect(pre); pre.connect(sh); sh.connect(ac.destination);
+  hp.connect(pre); pre.connect(sh); sh.connect(dest);
 }
 
 function noiseIR(ac, seconds, power, dark) {
@@ -281,7 +281,7 @@ function noiseIR(ac, seconds, power, dark) {
  * (each one low-passed), a long dark hall, and a limiter. Trippy depth: 440 ms echo at about
  * half feedback plus the hall. Dry depth: amp only with a short room.
  */
-export function buildMetalBus(ac, trippy) {
+export function buildMetalBus(ac, trippy, dest = ac.destination) {
   const g = (v) => { const n = ac.createGain(); n.gain.value = v; return n; };
   // dens: the whole bus comes down as notes pile up (duck), so dense playing does not lean on
   // the compressor. In build-21 it sat at 7 to 9 dB gain reduction half the time with dense
@@ -296,7 +296,7 @@ export function buildMetalBus(ac, trippy) {
   limiter.attack.value = 0.006; limiter.release.value = 0.2;
   const out = g(OUT_GAIN);
   dens.connect(sum); sum.connect(limiter); limiter.connect(out);
-  masterTail(ac, out, true);
+  masterTail(ac, out, true, dest);
 
   const dL = ac.createDelay(1), dR = ac.createDelay(1);
   dL.delayTime.value = 0.44; dR.delayTime.value = 0.44;

@@ -55,7 +55,7 @@ const allpassChain = (ac, from, freqs) => {
 };
 
 /** Builds the bus. Voices connect guitar layers to .fx, others to .input, octave partials to .shimmer. */
-export function buildBus(ac, trippy) {
+export function buildBus(ac, trippy, dest = ac.destination) {
   const g = (v) => { const n = ac.createGain(); n.gain.value = v; return n; };
   const input = g(0.5), sum = g(1);
   const limiter = ac.createDynamicsCompressor();
@@ -63,7 +63,7 @@ export function buildBus(ac, trippy) {
   limiter.attack.value = 0.003; limiter.release.value = 0.25;
   const out = g(0.8);
   // A 28 Hz high pass at the very end (metal.js masterTail): no DC, no sub rumble for small speakers.
-  limiter.connect(out); masterTail(ac, out, false);
+  limiter.connect(out); masterTail(ac, out, false, dest);
   input.connect(sum);
 
   // Slow phaser over the whole bus (its wet part is silent in dry depth).

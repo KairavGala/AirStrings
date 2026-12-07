@@ -1,32 +1,41 @@
+:root {
+  --bg: #08090c;
+  --panel: rgba(16, 18, 24, 0.86);
+  --panel-solid: #12141b;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-brass: rgba(212, 168, 87, 0.36);
+  --text: #eceef3;
+  --muted: rgba(236, 238, 243, 0.62);
+  --brass: #d4a857;
+  --brass-bright: #f4d390;
+  --brass-bg: rgba(212, 168, 87, 0.16);
+  --danger: #d96b6b;
+  --ok: #6fd39b;
+  --rec: #e65555;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
 html, body {
   margin: 0;
+  padding: 0;
+  width: 100%;
   height: 100%;
-  background: #000;
   overflow: hidden;
-  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  color: #fff;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* A 16:9 frame, as large as the window allows, centred. */
 #stage {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(100vw, 177.78vh);
-  height: min(56.25vw, 100vh);
-  transform: translate(-50%, -50%);
+  position: relative;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
-  /* Shown when there is no camera, so the white diagram still has something to sit on. */
-  background: radial-gradient(ellipse at 50% 40%, #1a1d24 0%, #0b0c10 70%);
+  background: radial-gradient(circle at 50% 42%, #13161f 0%, #090a0e 65%, #050608 100%);
 }
-
-#stage.idle { cursor: none; }
-
-/* Record mode (X): everything on the stage is drawn mirrored, text, layout and the shared
-   window alike, while the camera is turned back so he still sees himself as in a mirror.
-   One horizontal flip of the recording then makes the camera true and the text readable. */
-#stage.record { transform: translate(-50%, -50%) scaleX(-1); }
-#stage.record #cam { transform: none; }
 
 #cam {
   position: absolute;
@@ -35,219 +44,563 @@ html, body {
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
-}
-
-/* The floating live screen. Moved with transform only; size changes only while resizing. */
-#screen {
-  position: absolute;
-  left: 0;
-  top: 0;
-  object-fit: contain;
-  background: rgba(8, 10, 14, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 12px;
-  box-shadow: 0 0 18px rgba(255, 255, 255, 0.16);
-  will-change: transform;
-}
-
-#screen.held {
-  border-color: #fff;
-  box-shadow: 0 0 26px rgba(255, 255, 255, 0.3);
-}
-
-#fx, #mx, #screen { transition: opacity 0.4s ease; }
-.faded { opacity: 0; }
-
-#modeLabel {
-  position: absolute;
-  top: 9%;
-  right: 6.5%;
-  font-size: clamp(11px, 1.25vh, 16px);
-  font-weight: 500;
-  letter-spacing: 0.25em;
-  color: rgba(255, 255, 255, 0.55);
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease;
 }
+#cam.live { opacity: 0.24; filter: contrast(1.06) saturate(0.75); }
 
-#mx {
+canvas#mx {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
+  touch-action: none;
 }
 
-#fx {
+/* Primary Top HUD — inset inward & slightly lower for comfortable webcam reach */
+#hud {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.hidden { display: none !important; }
-
-#caption {
-  position: absolute;
+  top: clamp(18px, 3vh, 28px);
   left: 50%;
-  bottom: 6%;
   transform: translateX(-50%);
-  max-width: 60%;
+  width: min(1150px, calc(100vw - clamp(48px, 8vw, 120px)));
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.hud-group {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#hud .pill {
+  min-height: 35px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+}
+#hud .slider-pill {
+  min-height: 35px;
+  padding: 0 8px;
+}
+#hud input[type="range"] { width: 68px; height: 28px; }
+
+.brand-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--brass-bright), var(--brass));
+  box-shadow: 0 0 10px rgba(212, 168, 87, 0.65);
+}
+
+.brand-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #f3efe6;
+  margin-right: 4px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  font: 500 12.5px/1.1 inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+  white-space: nowrap;
+}
+.pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.095);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.pill:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pill.is-active {
+  background: var(--brass-bg);
+  border-color: var(--border-brass);
+  color: var(--brass-bright);
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 87, 0.18);
+}
+.pill-accent {
+  border-color: rgba(212, 168, 87, 0.28);
+  color: var(--brass-bright);
+}
+.pill-danger {
+  border-color: rgba(217, 107, 107, 0.26);
+  color: #f0a8a8;
+}
+.pill-danger:hover:not(:disabled) {
+  background: rgba(217, 107, 107, 0.16);
+}
+.pill-sm {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+.pill-step {
+  min-width: 56px;
+}
+.pill-rec.recording {
+  background: rgba(230, 85, 85, 0.24);
+  border-color: rgba(230, 85, 85, 0.72);
+  color: #ffc2c2;
+}
+
+/* Hand Hover & Pinch Confirmation Feedback */
+.hand-hover {
+  outline: 2px solid var(--brass-bright) !important;
+  outline-offset: 1px;
+  background: rgba(212, 168, 87, 0.2) !important;
+  box-shadow: 0 0 16px rgba(212, 168, 87, 0.32) !important;
+}
+.hand-activated {
+  transform: scale(0.95);
+  background: rgba(244, 211, 144, 0.34) !important;
+}
+input[type="range"].hand-hover,
+input[type="range"].hand-dragging {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pill-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.status-dot, .sample-dot, .rec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+.status-dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.sample-dot.ready { background: var(--ok); }
+.sample-dot.loading { background: var(--brass); animation: pulse 1s infinite; }
+.rec-dot { display: none; background: var(--rec); box-shadow: 0 0 8px var(--rec); }
+.rec-dot.on { display: inline-block; animation: pulse 0.9s infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.slider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+.slider-lbl {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 84px;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
   border-radius: 999px;
-  background: rgba(8, 10, 14, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: clamp(13px, 1.5vh, 20px);
-  letter-spacing: 0.01em;
+  background: rgba(255, 255, 255, 0.14);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--brass-bright);
+  border: 2px solid #12141b;
+  box-shadow: 0 0 8px rgba(212, 168, 87, 0.55);
+}
+
+/* Hand-Friendly Expandable Popover Trays */
+.hand-tray {
+  position: absolute;
+  top: clamp(92px, 14vh, 118px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 340px;
+  max-width: min(760px, calc(100vw - 32px));
+  padding: 14px;
+  background: rgba(14, 16, 22, 0.96);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border-brass);
+  border-radius: 14px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+}
+.hand-tray.open { display: flex; }
+.tray-wide { width: min(680px, calc(100vw - 32px)); }
+.tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+.tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.tray-section-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 4px 0 6px;
+}
+.voice-tray-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tray-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tray-readout {
+  min-width: 82px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--brass-bright);
+  font-weight: 600;
+}
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+/* Centered Reachable Bottom Docks */
+#bottom-docks {
+  position: absolute;
+  bottom: clamp(20px, 3.2vh, 30px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1140px, calc(100vw - clamp(48px, 8vw, 120px)));
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+}
+.dock .pill {
+  min-height: 35px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+.dock-sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+.dock-readout {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--brass-bright);
+  min-width: 98px;
+  text-align: center;
+}
+.fret-badge {
+  min-width: 28px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Drawers (FX Rack, Studio, Settings) */
+.drawer {
+  position: absolute;
+  top: clamp(92px, 14vh, 118px);
+  right: clamp(28px, 5vw, 72px);
+  z-index: 35;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 390px;
+  max-width: calc(100vw - 56px);
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: 14px;
+  background: rgba(14, 16, 22, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+}
+.drawer.open { display: flex; }
+.drawer-wide { width: min(560px, calc(100vw - 24px)); }
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.drawer-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+.drawer-actions { display: flex; gap: 6px; }
+
+.fx-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fx-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 52px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fx-row input[type="range"] {
+  width: 100%;
+  height: 28px;
+}
+.fx-row strong {
+  text-align: right;
+  font-size: 12px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Studio Drawer */
+.transport-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timecode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--brass-bright);
+}
+#studio-timeline-wrap {
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0a0c11;
+}
+#studio-timeline {
+  width: 100%;
+  height: 68px;
+  display: block;
+}
+.studio-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.empty-tracks {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.track-row {
+  display: grid;
+  grid-template-columns: 1fr 120px auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+.track-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.track-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-#caption .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff;
-  flex: none;
-  animation: breathe 1.2s ease-in-out infinite;
-}
-
-#caption.error .dot { animation: none; opacity: 0.5; }
-
-@keyframes breathe {
-  0%, 100% { opacity: 0.25; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.1); }
-}
-
-#typeBox {
-  position: absolute;
-  left: 50%;
-  bottom: 13%;
-  transform: translateX(-50%);
-  width: min(420px, 40%);
-}
-
-#typeInput {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(8, 10, 14, 0.6);
-  color: #fff;
-  font: inherit;
-  font-size: 14px;
-  outline: none;
-}
-
-#legend {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
+.track-sub {
   font-size: 11px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.5);
-  text-align: right;
-  pointer-events: none;
+  color: var(--muted);
+}
+.track-row input[type="range"] {
+  width: 100%;
+  height: 26px;
 }
 
-#legend b { font-weight: 600; color: rgba(255, 255, 255, 0.75); }
-#status { color: rgba(255, 255, 255, 0.4); }
+/* Settings Drawer */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.diag-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.diag-grid > div {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.diag-grid span { font-size: 10.5px; color: var(--muted); }
+.diag-grid strong { font-size: 12px; color: var(--brass-bright); }
 
-/* The ring of light that answers a clap (clap.js places it on the clap point). */
-#clapRing {
-  position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0;
-}
-#clapRing::before {
-  content: ""; position: absolute; left: -12vh; top: -12vh; width: 24vh; height: 24vh;
-  border-radius: 50%;
-  border: 0.4vh solid rgba(255, 255, 255, 0.95);
-  /* Light inside and out, and a faint dark halo so the ring also reads on a bright wall. */
-  box-shadow: 0 0 2.4vh rgba(255, 255, 255, 0.55), inset 0 0 2.4vh rgba(255, 255, 255, 0.35), 0 0 0.8vh 0.5vh rgba(0, 0, 0, 0.12);
-}
-#clapRing.open { animation: clapOpen 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
-#clapRing.close { animation: clapClose 0.6s cubic-bezier(0.5, 0, 0.75, 0.4) both; }
-@keyframes clapOpen {
-  0% { opacity: 0.95; transform: scale(0.15); }
-  45% { opacity: 0.7; }
-  100% { opacity: 0; transform: scale(3.2); }
-}
-@keyframes clapClose {
-  0% { opacity: 0; transform: scale(3.2); }
-  75% { opacity: 0.85; }
-  100% { opacity: 0; transform: scale(0.15); }
-}
-
-/* Callout tags (I, tags.js). Zero sized boxes placed by transform, so each sits at its
-   point. The Glass language: a dark frosted pill with a 1 px light edge, a 1 px line,
-   small clean text. Only opacity fades; the follow motion comes from tags.js. */
-#tags { position: absolute; inset: 0; pointer-events: none; --tfs: 16px; }
-#tags > * { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; transition: opacity 0.25s ease; }
-.tag-dot {
-  width: calc(var(--tfs) * 0.36); height: calc(var(--tfs) * 0.36);
-  margin: calc(var(--tfs) * -0.18) 0 0 calc(var(--tfs) * -0.18);
-  border-radius: 50%; background: #fff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);   /* keeps the dot on a bright wall */
-}
-.tag-line {
-  height: 1px; margin-top: -0.5px; transform-origin: 0 50%;
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: 0 0 1px rgba(0, 0, 0, 0.35);
-}
-.tag-pill {
-  padding: calc(var(--tfs) * 0.42) calc(var(--tfs) * 0.78);
-  border-radius: 999px; white-space: nowrap;
-  font: 500 var(--tfs)/1 system-ui, -apple-system, "Helvetica Neue", sans-serif;
-  letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.94);
-  background: rgba(16, 18, 23, 0.46);
-  -webkit-backdrop-filter: blur(calc(var(--tfs) * 0.5)) saturate(1.4) brightness(0.7);
-  backdrop-filter: blur(calc(var(--tfs) * 0.5)) saturate(1.4) brightness(0.7);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), 0 2px calc(var(--tfs) * 0.6) rgba(0, 0, 0, 0.22);
-}
-/* I off: everything still visible fades out together, a deliberate 400 ms. */
-#tags.out > * { transition-duration: 0.4s; }
-/* The model timer sits under the title, beside the waiting panes on the left. */
-#tags > .tag-timer { left: 5.2%; top: 13.8%; }
-.tag-timer .secs {
-  margin-left: calc(var(--tfs) * 0.7); color: rgba(255, 255, 255, 0.62);
-  font-variant-numeric: tabular-nums;   /* the counting digits keep their width, so the pill does not twitch */
-}
-/* Key chip: the key cap as a small outlined square, then what it did. right and bottom come from tags.js. */
-#tags > .tag-chip { left: auto; top: auto; display: flex; align-items: center; gap: calc(var(--tfs) * 0.6); padding-left: calc(var(--tfs) * 0.42); }
-.tag-chip .cap {
-  min-width: calc(var(--tfs) * 1.5); padding: calc(var(--tfs) * 0.28) calc(var(--tfs) * 0.32); box-sizing: border-box;
-  border-radius: calc(var(--tfs) * 0.4); text-align: center; letter-spacing: 0; font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42); background: rgba(255, 255, 255, 0.08);
-}
-/* The no-blur setting (G) covers the tags too: a smoked pill instead of a frosted one. */
-body.noblur .tag-pill { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(30, 32, 38, 0.78); }
-
-/* Swipe readout, shown only with the hand skeleton (H). */
-#swipeRead {
+/* Independent Diagnostics Overlay (D) */
+.diag-overlay {
   position: absolute;
-  left: 16px;
-  bottom: 14px;
-  font: 11px Menlo, Monaco, monospace;
-  color: rgba(255, 255, 255, 0.6);
-  white-space: pre-line;   /* one line per gesture: swipe, clap seen, clap heard */
+  top: clamp(96px, 14.5vh, 122px);
+  left: clamp(28px, 5vw, 72px);
+  z-index: 32;
+  display: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 14, 18, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-brass);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre;
   pointer-events: none;
 }
+.diag-overlay.open { display: block; }
 
-/* The frame gesture's hairline (frame.js): the rectangle between his two L corners, firming up
-   as the hold fills. A plain 1 px line, like the tag lines; no corners or glow. */
-#frameRect {
-  position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);   /* keeps the line on a bright wall */
-  transition: opacity 0.12s linear; will-change: transform, opacity;
+/* Clear Screen Mode */
+.exit-clear-pill {
+  position: absolute;
+  bottom: clamp(22px, 4vh, 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: none;
+  min-height: 38px;
+  padding: 7px 16px;
+  background: rgba(16, 18, 24, 0.72);
+  border-color: var(--border-brass);
+  color: var(--brass-bright);
+  opacity: 0.7;
+}
+.exit-clear-pill:hover,
+.exit-clear-pill.hand-hover {
+  opacity: 1;
 }
 
-/* Hold to reveal ring (holdring.js): a thin circle that fills clockwise around the pinch point,
-   in the calm style of the pinch cursor. Placed by transform; only opacity fades. */
-#holdRings { position: absolute; inset: 0; pointer-events: none; }
-.hold-ring { position: absolute; left: 0; top: 0; opacity: 0; overflow: visible; transition: opacity 0.18s ease; will-change: transform, opacity; }
-.hold-ring circle { fill: none; stroke-width: 1px; }
-.hold-ring .track { stroke: rgba(255, 255, 255, 0.18); }
-.hold-ring .arc { stroke: #fff; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+#stage.clear-screen #hud,
+#stage.clear-screen #bottom-docks,
+#stage.clear-screen .hand-tray,
+#stage.clear-screen .drawer,
+#stage.clear-screen #diag-overlay,
+#stage.clear-screen #status-pill {
+  display: none !important;
+}
+#stage.clear-screen .exit-clear-pill {
+  display: inline-flex;
+}
+
+/* Bottom Whisper Bar */
+#status-pill {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(12, 14, 18, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  color: rgba(236, 238, 243, 0.56);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.is-hidden { display: none !important; }

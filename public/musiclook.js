@@ -4,7 +4,7 @@
 // and picture match; precise, like instrumentation. "spectrum": the build-04 look, every
 // pitch its own colour, kept selectable (Z).
 
-import { voiceTint } from './pluck.js';
+import { voiceTint, voiceTintFor } from './pluck.js';
 import { setFirePalette } from './sparks.js';
 
 // fire (default since build-22): the spectrum look's motion with a heat ramp for colour.
@@ -22,6 +22,8 @@ function apply(name) {
 apply('fire');
 /** Z: cycles fire, arc, spectrum. Returns the new look's name. */
 export function toggleMusicLook() { apply(LOOKS[(LOOKS.indexOf(musicLook.name) + 1) % LOOKS.length]); return musicLook.name; }
+export function setMusicLook(name) { if (LOOKS.includes(name)) apply(name); return musicLook.name; }
 
-/** The accent colour index for the current voice in the arc look. */
+/** The accent colour index for the given voice (or active voice) in the arc look. */
+export const accentFor = (vIdx) => (voiceTintFor(vIdx) === 'hot' ? ACCENT_AMBER : ACCENT_BLUE);
 export const accent = () => (voiceTint() === 'hot' ? ACCENT_AMBER : ACCENT_BLUE);

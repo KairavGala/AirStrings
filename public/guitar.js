@@ -178,13 +178,17 @@ export function validateChord(tuningId, chordId, frets = resolveChordFrets(tunin
   return { valid: errors.length === 0, notes, errors };
 }
 
+export const GUITAR_ZONE_BOTH = { ax: 0.08, bx: 0.45, yTop: 0.28, yBottom: 0.76 };
+export const GUITAR_ZONE_SOLO = { ax: 0.14, bx: 0.86, yTop: 0.27, yBottom: 0.77 };
+export const GUITAR_ZONE = GUITAR_ZONE_BOTH;
+
 /** Builds the 6 fixed guitar string descriptors for music.strings. */
-export function buildGuitarStrings(tuningId = 'standard', chordId = 'Open') {
+export function buildGuitarStrings(tuningId = 'standard', chordId = 'Open', fretsOverride = null, solo = false) {
   const tuning = TUNINGS[tuningId] || TUNINGS.standard;
-  const frets = resolveChordFrets(tuning.id, chordId);
-  // Horizontal strings spanning the comfortable centre strum zone, low E2 at top to high E4 at bottom.
-  const ax = 0.14, bx = 0.86;
-  const yTop = 0.27, yBottom = 0.77;
+  const frets = Array.isArray(fretsOverride) && fretsOverride.length === 6
+    ? fretsOverride
+    : resolveChordFrets(tuning.id, chordId);
+  const { ax, bx, yTop, yBottom } = solo ? GUITAR_ZONE_SOLO : GUITAR_ZONE_BOTH;
   const step = (yBottom - yTop) / 5;
   return tuning.strings.map((st, i) => {
     const fret = frets[i];
@@ -198,6 +202,7 @@ export function buildGuitarStrings(tuningId = 'standard', chordId = 'Open') {
       midi, freq, label,
       openMidi: st.midi,
       openLabel: st.label,
+      kind: 'guitar',
       stringIndex: i,
       fret,
       muted,
@@ -207,7 +212,7 @@ export function buildGuitarStrings(tuningId = 'standard', chordId = 'Open') {
       creating: false,
       held: false,
       vx: 0, vy: 0,
-      amp: 0, at: -1e9,
+      amp: 0, at: -1e9, pluckFlashAt: -1e9,
       last: [-1e9, -1e9],
       pv: 0.5, c2: 0, c3: 0,
     };
