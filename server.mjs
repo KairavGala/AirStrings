@@ -60,6 +60,10 @@ const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.png': 'image/png',
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
@@ -269,16 +273,23 @@ async function handleDiagram(req, res) {
 }
 
 function cacheHeaderFor(pathname) {
-  if (pathname.startsWith('/vendor/') || pathname.startsWith('/public/samples/')) {
+  if (
+    pathname.startsWith('/vendor/')
+    || pathname.startsWith('/public/samples/')
+    || /\.(?:svg|ico|png|webmanifest)$/i.test(pathname)
+  ) {
     return 'public, max-age=604800';
   }
   return 'no-cache';
 }
 
+const ROOT_PUBLIC_ALIASES = new Set(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/site.webmanifest']);
+
 async function serveStatic(req, res, isHead = false) {
   const url = new URL(req.url, 'http://x');
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/public/index.html';
+  else if (ROOT_PUBLIC_ALIASES.has(p)) p = `/public${p}`;
   const file = path.normalize(path.join(ROOT, p));
   // Only the app assets and vendored MediaPipe files are served.
   const allowed = [path.join(ROOT, 'public') + path.sep, path.join(ROOT, 'vendor') + path.sep];

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="veyra-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171B26"/>
+      <stop offset="100%" stop-color="#0A0C11"/>
+    </linearGradient>
+    <linearGradient id="veyra-brass" x1="18" y1="15" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F3D99E"/>
+      <stop offset="50%" stop-color="#D4A857"/>
+      <stop offset="100%" stop-color="#B6883B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark obsidian rounded badge with crisp hairline border for light & dark browser tabs -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#veyra-bg)" stroke="#343C4F" stroke-width="1.6"/>
+
+  <!-- Wide continuous vibrating string arc (muted platinum silver) -->
+  <path
+    d="M 10 34.5 C 20 21.5, 37 20, 54 31.5"
+    stroke="#E4E1D9"
+    stroke-width="4.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Subtle dark separation under the central gesture intersection -->
+  <path
+    d="M 19 16.5 C 24 38, 28 47.5, 32.5 47.5 C 37.5 47.5, 42 35, 47.5 15"
+    stroke="#0C0F16"
+    stroke-width="8.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Primary gesture-to-string harmonic sweep (champagne brass) -->
+  <path
+    d="M 19 16.5 C 24 38, 28 47.5, 32.5 47.5 C 37.5 47.5, 42 35, 47.5 15"
+    stroke="url(#veyra-brass)"
+    stroke-width="5.8"
+    stroke-linecap="round"
+  />
+</svg>
